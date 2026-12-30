@@ -324,7 +324,13 @@ int admin_mount_request (client_t *client)
         avl_tree_unlock (global.source_tree);
 
         // see if we should move workers. avoid excessive write lock bubbles in worker run queue
-        worker_t *src_worker = source->client->worker;
+        worker_t *src_worker = source->client ? source->client->worker : NULL;
+        if (src_worker == NULL)
+        {
+            thread_rwlock_unlock (&source->lock);
+            INFO1("Received admin command on unavailable mount \"%s\"", mount);
+            return client_send_404 (client, "Source is not available");
+        }
         if (src_worker != client->worker)
         {
             thread_rwlock_rlock (&workers_lock);

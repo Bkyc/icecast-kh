@@ -594,7 +594,10 @@ void *xslt_update (void *arg)
         }
 
         if (x->client)
+        {
+            client->aux_data = 0;
             client_send_404 (client, "Could not provide XSLT file");
+        }
         xsl_req_clear (x);
         thread_mutex_lock (&update_lock);
     }
@@ -651,6 +654,7 @@ int xslt_client (client_t *client)
         INFO1 ("dropping request for %s as cache full and in use", x->filename);
         // if cache busy then drop further requests
     } while (0);
+    client->aux_data = 0;
     xsl_req_clear (x);
     return client_send_404 (client, "Could not provide XSLT file");
 }
