@@ -1,6 +1,46 @@
-# Icecast 2.4.0-kh22 validation
+# Icecast 2.4.0-kh validation
 
-## Build p4: full master integration
+## Build 2.4.0-kh23-p1: upstream KH23 rebase
+
+On 30 December 2026, all seven isolated regression suites passed on
+**`Icecast 2.4.0-kh23-p1`** built cleanly from upstream `icecast-2.4.0-kh23`
+(`3415a451a89f2e415e2a02006684523d3072bf51`) with the 3 remaining patches
+(`src/admin.c`, `src/params.c`, `src/xslt.c`).
+
+Archive `artifacts/icecast-2.4.0-kh23-p1-linux-x86_64.tar.gz`, SHA-256:
+
+```text
+061895ac6ecf8b9fac5d90d6f4d4d7f3b5315fa83ddda2629150a3ac9560f1a6
+```
+
+Binary `/usr/local/bin/icecast`, SHA-256:
+
+```text
+35cb7558ee87b29b35319ec3256ee6014fbe5b90e6c2ffae2ed6807f452481b3
+```
+
+### Summary of results
+
+- **Baseline `icecast-2.4.0-kh23` vs `kh23-p1`:** baseline still crashed with
+  `SIGSEGV` (`exit_code: -11`) on `connecting-relay-listclients`; `kh23-p1`
+  returned `100/100` HTTP `404` responses and completed `relay-reconnect`
+  (`audio: true`, `metadata: true`, `listeners: true`).
+- **Functional & security suites:** `relay`, `xslt`, `source`, `auth`,
+  `upstream`, and `cors` (40 HTTP cases: 20 default + 20 explicit origin) all
+  passed.
+- **Queue load (120 s):** 8 fast + 4 throttled listeners, `slow_drops: 12`,
+  `fast_bytes_min: 4567040`, `queue_max: 257039 B`, `rss_growth_kib: 0`
+  (steady `13952 KiB`), `max_read_gap: 2.881 s`, `queue-source-reconnect`
+  audio verified.
+- **AzuraCast 0.24.4 compatibility:** verified inside an isolated
+  `--rm --network none` container from
+  `ghcr.io/azuracast/azuracast:0.24.4@sha256:e70fce661c7b2f583e127e550d22eba5083fcdd1c6d6cbdf38a2e383ec4da972`
+  (Debian 13 `trixie`): `/usr/local/bin/icecast -v` → `Icecast 2.4.0-kh23-p1`,
+  all dynamic libraries resolved via `ldd`.
+
+---
+
+## Build 2.4.0-kh22-p4: full master integration
 
 On 5 November 2026, `bash tests/check.sh` completed with exit code 0. Clean
 configure/build and `make check` succeeded. Baseline KH22 reproduced the expected

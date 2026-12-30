@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2012-2023, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -185,7 +186,7 @@ void fserve_shutdown(void)
 /* string returned needs to be free'd */
 char *fserve_content_type (const char *path)
 {
-    char *ext = util_get_extension(path);
+    const char *ext = util_get_extension(path);
     mime_type exttype = { NULL, NULL };
     void *result;
     char *type;
@@ -528,7 +529,11 @@ int fserve_client_create (client_t *httpclient, const char *path)
             if (redirect_client (path, httpclient) == 0)
             {
                 if ((httpclient->flags & CLIENT_SKIP_ACCESSLOG) == 0)
-                    WARN2 ("req for file \"%s\" %s", fullpath, strerror (errno));
+                {
+                    char msg[128] = "unknown";
+                    ic_strerror_r (errno, msg, sizeof msg);
+                    WARN2 ("req for file \"%s\" %s", fullpath, msg);
+                }
                 ret = client_send_404 (httpclient, "The file you requested could not be found");
             }
             free (fullpath);

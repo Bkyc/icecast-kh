@@ -1,55 +1,42 @@
-# Icecast-KH22: stability fixes
+# Icecast-KH23: stability & CORS fixes
 
 English | [Русский](README.ru.md)
 
-Custom build **2.4.0-kh22-p4** based on
-[Icecast-KH22](https://github.com/karlheyes/icecast-kh/tree/bb4173850be18466adc3c8b12a3b08d4b4ba1a55).
+Custom build **2.4.0-kh23-p1** based on
+[Icecast-KH23](https://github.com/karlheyes/icecast-kh/tree/3415a451a89f2e415e2a02006684523d3072bf51).
 Upstream history, authorship, and the **GPL-2.0** license are preserved:
 [COPYING](COPYING), [AUTHORS](AUTHORS), and the [original README](README).
 
-## Fixes
+## Fixes over upstream KH23
 
-- A mount-specific admin request to a connecting relay returns HTTP 400
-  `Source is not available` if the source has no worker yet. The source lock is
-  released before the response is prepared. Admin commands and detailed stats
-  are available again after the relay connects.
-- XSLT after URL authentication uses an independent clock when no worker is
-  assigned and queues the request for processing. Template errors return HTTP 404;
-  the `aux_data` reference to the XSLT request is cleared before the response.
-- `listclients` and `listclients.xsl` are handled as admin requests after
-  successful source URL authentication. This fix is based on
-  [upstream PR #431](https://github.com/karlheyes/icecast-kh/pull/431).
-- Rate-limited files no longer crash after listener URL authentication; a failed
-  certificate reload keeps the previous TLS context usable; and long Safari
-  redirect query strings are preserved. These fixes follow upstream commits
-  `a8cfaae`, `c7aeda5`, and `ea3554b` respectively.
-- All post-KH22 changes from the fork's `master` at `ea3554b` are integrated,
-  including queue pruning, configured Server identity, and CORS updates.
-  Public CORS uses `*` without credentials; credentialed access requires an
-  explicitly configured origin. Redirects also include `Vary: Origin`.
+Upstream `icecast-2.4.0-kh23` already includes the path traversal security fix
+(`a65db5c1`), `listclients` after source URL authentication (`6f8754c2`), and
+the main XSLT NULL-worker fixes (`84ef9449`, `d145576d`), along with earlier
+file/TLS/Safari/queue/Server-header changes. This build carries only the three
+remaining fixes (~15 lines across 3 files):
 
-The NULL-worker check and use of `timing_get_time()` are based on
-[RexViber's proposal in upstream issue #478](https://github.com/karlheyes/icecast-kh/issues/478).
-This build also queues the request on a worker: changing the clock alone does not
-ensure delivery of the response after URL authentication.
+- `src/admin.c`: a mount-specific admin request to a connecting relay returns
+  HTTP 404 `Source is not available` if `source->client` or its worker is still
+  `NULL`, preventing `SIGSEGV`. The source lock is released before sending the
+  response. Admin commands and detailed stats work normally once the relay
+  connects.
+- `src/params.c`: public CORS uses `*` without reflecting arbitrary request
+  origins or granting credentialed reads; credentialed access requires an
+  explicitly configured origin. Redirects (`[23]*`) also include `Vary: Origin`.
+- `src/xslt.c`: clears `client->aux_data = 0` before returning HTTP 404 on XSLT
+  errors.
 
 ## Baseline and compatibility
 
-The baseline is commit `bb4173850be18466adc3c8b12a3b08d4b4ba1a55`, tag
-`icecast-2.4.0-kh22`, used by the Icecast recipe in AzuraCast 0.24.0.
-The fork was originally cloned from `master` at `ea3554b`; ten commits affecting
-nine files separate that commit from KH22. This build integrates all of them
-while preserving their history, together with the fork's stability fixes and
-the CORS safeguards described below. Commit `f23606b` preserves p3 before this
-integration.
+The baseline is commit `3415a451a89f2e415e2a02006684523d3072bf51`, tag
+`icecast-2.4.0-kh23`, shipped with AzuraCast 0.24.4 (Debian 13 `trixie`).
+Previous fork history (`v2.4.0-kh22-p4`, `p3`) and upstream ancestry are
+preserved.
 
-The [post-KH22 upstream review](docs/upstream-review.md) evaluates these commits,
-including the original comparison and the follow-up integration checks.
-
-SOURCE, MP3/AAC, relay, metadata, fallback, XML stats, and the listener list with
-IP/User-Agent are retained and exercised by isolated tests. The validation report
-separates p3's demo-station test from the checks performed on p4. The user's
-installation and browser playback are not tested.
+SOURCE, MP3/AAC, relay, metadata, fallback, XML stats, listener lists with
+IP/User-Agent, CORS policy, and 120-second mixed fast/slow queue behavior are
+verified by isolated regression tests. See [docs/validation.md](docs/validation.md)
+for results and SHA-256 checksums.
 
 ## CORS configuration
 
@@ -78,14 +65,11 @@ defines the distinction between wildcard and credentialed CORS.
 `master` is the target branch for the fork's validated changes. Start temporary
 branches from it and open pull requests into this repository's `master`.
 Integrate upstream in a temporary branch, preserve its history, and validate
-the combined result before merging. Merge this integration PR with a merge
-commit to retain the p3 checkpoint and upstream ancestry. A PR to the original
-project is optional.
+the combined result before merging.
 
-For a downloadable version, tag the validated commit as `v2.4.0-kh22-pN` and
+For a downloadable version, tag the validated commit as `v2.4.0-kh23-pN` and
 create a GitHub Release with the compiled archive and `SHA256SUMS`. Keep binaries
-out of Git. Candidate builds should be prereleases until target-environment
-checks are complete. This integration does not publish a release or install it.
+out of Git.
 
 ## Build and verification
 
@@ -96,13 +80,14 @@ Network access is needed only to download the base image and build dependencies.
 bash tests/check.sh
 ```
 
-The script builds baseline KH22 and the patched version from clean sources, then
-checks for the expected baseline SIGSEGVs and successful responses in the patched
-version. Runtime containers run as `nobody`, with `--network none`, no published
-ports or host volumes, a read-only root, temporary `/tmp`, limits of 256 MiB RAM,
-one CPU and 96 PIDs, and no core dumps or Linux capabilities. The HTTP upstream
-and URL-auth service run only on the container's loopback interface. Audio is a
-synthetic sine wave; the installed ffmpeg generates MP3/AAC samples.
+The script builds baseline KH23 and the patched version from clean sources, then
+checks for the expected baseline `SIGSEGV` (`connecting-relay-listclients`) and
+successful responses across all seven suites in the patched version. Runtime
+containers run as `nobody`, with `--network none`, no published ports or host
+volumes, a read-only root, temporary `/tmp`, limits of 256 MiB RAM, one CPU and
+96 PIDs, and no core dumps or Linux capabilities. The HTTP upstream and URL-auth
+service run only on the container's loopback interface. Audio is a synthetic
+sine wave; the installed ffmpeg generates MP3/AAC samples.
 
 The tests cover:
 
@@ -130,14 +115,11 @@ directory is excluded from Git. Results of a specific run are recorded in
 To build separately without running the regression tests:
 
 ```bash
-docker build -f tests/Dockerfile -t icecast-kh:kh22-p4 .
+docker build -f tests/Dockerfile -t icecast-kh:kh23-p1 .
 ```
 
 The install archive contains the `usr/local/` tree, including the binary,
-standard web/admin templates, a sample config, and the license. It is an artifact
-for testing and later integration; unpacking it over a live environment is not part
-of this procedure. The test image also contains a compiler and ffmpeg and is
-intended for the test environment.
+standard web/admin templates, a sample config, and the license.
 
 For a native build with the dependencies listed in the original README:
 
@@ -149,10 +131,9 @@ make check
 ./src/icecast -v
 ```
 
-The `version` file sets the `p4` suffix. Change the release suffix before a new
+The `version` file sets the `p1` suffix. Change the release suffix before a new
 release after modifying the code. For container builds it can be overridden with
-`--build-arg RELEASE=...`. A clean build is required: an earlier research build
-skipped recompilation of `admin.c` due to matching timestamps.
+`--build-arg RELEASE=...`.
 
 The Python base image digest is pinned in `tests/Dockerfile`; Debian package
 versions are not pinned to a snapshot repository. The commands can be rerun, but

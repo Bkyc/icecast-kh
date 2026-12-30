@@ -41,6 +41,11 @@ def report(case: str, **values: object) -> None:
 def icecast(root: Path, extra: str = "") -> Iterator[subprocess.Popen[bytes]]:
     root.mkdir()
     (root / "web").mkdir()
+    basedir = (
+        "/usr/local/share/icecast-kh"
+        if Path("/usr/local/share/icecast-kh/admin").is_dir()
+        else "/usr/local/share/icecast"
+    )
     config = f"""<icecast><location>synthetic</location><admin>test@localhost</admin>
     <hostname>localhost</hostname><workers>2</workers>
     <limits><clients>100</clients><sources>5</sources><burst-size>4096</burst-size></limits>
@@ -48,9 +53,9 @@ def icecast(root: Path, extra: str = "") -> Iterator[subprocess.Popen[bytes]]:
     <relay-password>{PASSWORD}</relay-password><admin-user>admin</admin-user>
     <admin-password>{PASSWORD}</admin-password></authentication>
     <listen-socket><port>18080</port><bind-address>127.0.0.1</bind-address></listen-socket>
-    {extra}<fileserve>1</fileserve><paths><basedir>/usr/local/share/icecast</basedir>
+    {extra}<fileserve>1</fileserve><paths><basedir>{basedir}</basedir>
     <logdir>{root}</logdir><webroot>{root}/web</webroot>
-    <adminroot>/usr/local/share/icecast/admin</adminroot></paths>
+    <adminroot>{basedir}/admin</adminroot></paths>
     <logging><accesslog>access.log</accesslog><errorlog>error.log</errorlog>
     <loglevel>4</loglevel></logging><security><chroot>0</chroot></security></icecast>"""
     (root / "config.xml").write_text(config)
@@ -321,7 +326,7 @@ def relay_tests(base: Path, audio: bytes) -> None:
                             break
                         assert code in (200, 400, 404), (code, body)
                         if FIXED and name == "connecting-relay-listclients":
-                            assert code == 400 and b"Source is not available" in body
+                            assert code == 404 and b"Source is not available" in body
                         codes.append(code)
                         time.sleep(0.01)
                     if name != "connecting-relay-listclients" or FIXED:
@@ -342,7 +347,7 @@ def relay_tests(base: Path, audio: bytes) -> None:
                         generation += 1
                         accepted.get(timeout=15)
                         for _ in range(100):
-                            assert get(endpoint, True)[0] == 400
+                            assert get(endpoint, True)[0] == 404
                         gate.set()
                         wait_title("/relay", f"synthetic-relay-{generation}")
                         check_listener("/relay", "mp3")

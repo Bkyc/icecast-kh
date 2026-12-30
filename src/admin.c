@@ -3,6 +3,7 @@
  * This program is distributed under the GNU General Public License, version 2.
  * A copy of this license is included with this source.
  *
+ * Copyright 2025-2026, Karl Heyes <heyes.karl@gmail.com>,
  * Copyright 2010-2022, Karl Heyes <karl@kheyes.plus.com>,
  * Copyright 2000-2004, Jack Moffitt <jack@xiph.org>,
  *                      Michael Smith <msmith@xiph.org>,
@@ -315,7 +316,7 @@ int admin_mount_request (client_t *client)
         if (strncmp (cmd->request, "killclient", 10) == 0)
             return fserve_kill_client (client, mount, cmd->response);
         WARN1("Admin command on non-existent source %s", mount);
-        return client_send_400 (client, "Source does not exist");
+        return client_send_404 (client, "Source does not exist");
     }
     else
     {
@@ -327,7 +328,8 @@ int admin_mount_request (client_t *client)
         if (src_worker == NULL)
         {
             thread_rwlock_unlock (&source->lock);
-            return client_send_400 (client, "Source is not available");
+            INFO1("Received admin command on unavailable mount \"%s\"", mount);
+            return client_send_404 (client, "Source is not available");
         }
         if (src_worker != client->worker)
         {
@@ -342,7 +344,7 @@ int admin_mount_request (client_t *client)
         {
             thread_rwlock_unlock (&source->lock);
             INFO1("Received admin command on unavailable mount \"%s\"", mount);
-            return client_send_400 (client, "Source is not available");
+            return client_send_404 (client, "Source is not available");
         }
         return cmd->handle.source (client, source, cmd->response);
     }
